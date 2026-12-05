@@ -1,9 +1,11 @@
 import { defineConfig } from "astro/config";
+import sitemap from "@astrojs/sitemap";
 
 export default defineConfig({
-  site: "https://hataevicha5922.github.io",
-  base: "/dkb-pol/",
+  site: "https://hataevicha5922.by/",
+  base: "/",
   output: "static",
+  integrations: [sitemap()],
   build: {
     inlineStylesheets: "auto",
   },
