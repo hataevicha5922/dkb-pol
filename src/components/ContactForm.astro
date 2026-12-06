@@ -92,6 +92,8 @@ const phones = [
         </span>
       </button>
 
+      <div class="contact__errors-summary" id="errorsSummary" hidden></div>
+
       <div class="contact__status" id="formStatus" hidden></div>
     </form>
   </div>
@@ -107,6 +109,7 @@ const phones = [
   const btnText = document.querySelector<HTMLElement>(".btn__text")!;
   const btnLoader = document.querySelector<HTMLElement>(".btn__loader")!;
   const statusEl = document.querySelector<HTMLElement>(".contact__status")!;
+  const errorsSummary = document.querySelector<HTMLElement>(".contact__errors-summary")!;
   // const API_URL = import.meta.env.VITE_API_URL || '';
 
   // Маска телефона
@@ -136,14 +139,53 @@ const phones = [
     input.value = out;
   });
 
-  // Очистка ошибок при вводе
+  // Очистка ошибок при вводе — валидируем конкретное поле
+  function validateField(name: string, value: string | number | undefined) {
+    const errors: Record<string, string> = {};
+    switch (name) {
+      case "name":
+        if (!value || (value as string).length < 2) errors.name = "Имя должно содержать минимум 2 символа";
+        else if ((value as string).length > 50) errors.name = "Имя не должно превышать 50 символов";
+        else if (!/^[\p{L}\s'_-]+$/u.test(value as string)) errors.name = "Имя содержит недопустимые символы";
+        break;
+      case "phone":
+        if (!value || !/^\+?[0-9\s\-()]{10,20}$/.test(value as string)) errors.phone = "Введите корректный телефон";
+        break;
+      case "area":
+        if (value !== undefined && (value as number) < 1) errors.area = "Площадь должна быть больше 0";
+        else if (value !== undefined && (value as number) > 10000) errors.area = "Площадь не может превышать 10000 м²";
+        else if (value !== undefined && !Number.isInteger(value as number)) errors.area = "Площадь должна быть целым числом";
+        break;
+      case "message":
+        if (value && (value as string).length > 1000) errors.message = "Комментарий не должен превышать 1000 символов";
+        break;
+    }
+    return errors;
+  }
+
   form!.querySelectorAll("input, textarea").forEach((input) => {
     input.addEventListener("input", () => {
-      const errorEl = form!.querySelector(
-        `[data-error="${input.getAttribute("name")}"]`,
-      );
-      if (errorEl) errorEl.textContent = "";
-      input.classList.remove("contact__field--error");
+      const name = input.getAttribute("name");
+      if (!name) return;
+      const value = input.type === "number" ? parseInt(input.value, 10) || undefined : input.value;
+      const fieldErrors = validateField(name, value);
+      const errorEl = form!.querySelector(`[data-error="${name}"]`);
+      const fieldEl = input.closest(".contact__field");
+      if (Object.keys(fieldErrors).length === 0) {
+        if (errorEl) errorEl.textContent = "";
+        fieldEl?.classList.remove("contact__field--error");
+      }
+      // Пересчитываем summary: если ошибок больше нет — скрываем
+      const allErrors = validateClient({
+        name: form.querySelector('[name="name"]')?.value,
+        phone: form.querySelector('[name="phone"]')?.value,
+        area: form.querySelector('[name="area"]')?.value ? parseInt(form.querySelector('[name="area"]')!.value, 10) : undefined,
+        message: form.querySelector('[name="message"]')?.value,
+      });
+      if (Object.keys(allErrors).length === 0) {
+        errorsSummary.textContent = "";
+        errorsSummary.hidden = true;
+      }
     });
   });
 
@@ -226,12 +268,23 @@ const phones = [
   }
 
   function showErrors(errors: Record<string, string>) {
+    // Скрываем статус успеха/ошибки сервера
+    statusEl.hidden = true;
+    statusEl.textContent = "";
+    statusEl.className = "contact__status";
+
     Object.entries(errors).forEach(([field, message]) => {
       const errorEl = form.querySelector(`[data-error="${field}"]`);
       const input = form.querySelector(`[name="${field}"]`);
       if (errorEl) errorEl.textContent = message;
-      if (input) input.classList.add("contact__field--error");
+      if (input) input.closest(".contact__field")?.classList.add("contact__field--error");
     });
+    // Summary message under button
+    const messages = Object.values(errors);
+    if (messages.length > 0) {
+      errorsSummary.textContent = "Пожалуйста, исправьте ошибки: " + messages.join("; ");
+      errorsSummary.hidden = false;
+    }
   }
 
   function clearErrors() {
@@ -241,6 +294,8 @@ const phones = [
     form
       .querySelectorAll(".contact__field--error")
       .forEach((el) => el.classList.remove("contact__field--error"));
+    errorsSummary.textContent = "";
+    errorsSummary.hidden = true;
   }
 
   function showStatus(type: string, message: string) {
@@ -347,6 +402,17 @@ const phones = [
   .contact__field--error input,
   .contact__field--error textarea {
     border-color: var(--color-accent);
+  }
+
+  .contact__errors-summary {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: #fff1f0;
+    border: 1px solid #ffa39e;
+    border-radius: 8px;
+    color: #b71c1c;
+    font-size: 0.85rem;
+    font-weight: 500;
   }
 
   .contact__error {
