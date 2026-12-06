@@ -200,11 +200,27 @@ const phones = [
     }
   });
 
-  function validateClient(data: { name?: string; phone?: string }) {
+  function validateClient(data: { name?: string; phone?: string; area?: number; message?: string }) {
     const errors: Record<string, string> = {};
-    if (!data.name || data.name.length < 2) errors.name = "Минимум 2 символа";
-    if (!data.phone || data.phone.replace(/\D/g, "").length < 10) {
+    // name: 2-50 chars, only letters, spaces, apostrophes, hyphens, underscores
+    if (!data.name || data.name.length < 2) {
+      errors.name = "Имя должно содержать минимум 2 символа";
+    } else if (data.name.length > 50) {
+      errors.name = "Имя не должно превышать 50 символов";
+    } else if (!/^[\p{L}\s'_-]+$/u.test(data.name)) {
+      errors.name = "Имя содержит недопустимые символы";
+    }
+    // phone: optional +, digits, spaces, hyphens, parentheses, 10-20 chars total
+    if (!data.phone || !/^\+?[0-9\s\-()]{10,20}$/.test(data.phone)) {
       errors.phone = "Введите корректный телефон";
+    }
+    // area: integer 1-10000
+    if (data.area !== undefined && (data.area < 1 || data.area > 10000 || !Number.isInteger(data.area))) {
+      errors.area = "Площадь должна быть целым числом от 1 до 10000";
+    }
+    // message: max 1000 chars
+    if (data.message && data.message.length > 1000) {
+      errors.message = "Комментарий не должен превышать 1000 символов";
     }
     return errors;
   }
